@@ -17,7 +17,8 @@ from opendbc.car.lateral import MAX_LATERAL_ACCEL
 
 TransmissionType = structs.CarParams.TransmissionType
 RADARLESS_PORTS = frozenset((CAR.HONDA_FIT_4G, CAR.ACURA_INTEGRA, CAR.ACURA_ADX))
-
+# User-specific fallback: this branch is installed on a car verified to have 39990-TVA,A340.
+ASSUME_ACCORD_A340_WITHOUT_EPS_FW = True
 
 def _modified_eps_tune(ret: structs.CarParams) -> None:
   # Modified-EPS tune, shared by the Clarity, Civics, Insight, CR-V 5G and PTM RDX 3G: a four-point handoff at
@@ -127,6 +128,14 @@ class CarInterface(CarInterfaceBase):
     eps_addressed = all(fw.address == 0x18DA30F1 and fw.subAddress == 0 for fw in eps_observations)
     eps_modified = bool(modified_eps) and eps_addressed and all(
       fw.fwVersion in MODIFIED_EPS_FW.get(candidate, ()) for fw in eps_observations)
+    # Verified single-car fallback for a Honda Accord whose EPS firmware cannot be queried.
+    assume_accord_a340 = (
+      ASSUME_ACCORD_A340_WITHOUT_EPS_FW
+      and candidate == CAR.HONDA_ACCORD
+      and not eps_observations
+    )
+    eps_modified = eps_modified or assume_accord_a340
+    
     # The Accord angle-loop firmware is a comma image too, but not a torque-mod one: it never takes EPS_MODIFIED.
     eps_angle_loop = candidate == CAR.HONDA_ACCORD and modified_eps and eps_addressed and all(
       is_accord_eps_angle_loop_fw(fw.fwVersion) for fw in eps_observations)

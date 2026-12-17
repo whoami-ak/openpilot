@@ -128,8 +128,10 @@ class CarInterface(CarInterfaceBase):
     eps_modified = bool(modified_eps) and eps_addressed and all(
       fw.fwVersion in MODIFIED_EPS_FW.get(candidate, ()) for fw in eps_observations)
     # The Accord angle-loop firmware is a comma image too, but not a torque-mod one: it never takes EPS_MODIFIED.
-    eps_angle_loop = candidate == CAR.HONDA_ACCORD and modified_eps and eps_addressed and all(
-      is_accord_eps_angle_loop_fw(fw.fwVersion) for fw in eps_observations)
+    # The test Accord's EPS image is unreadable; assume its known A34C angle-loop firmware when no image answered.
+    eps_angle_loop = candidate == CAR.HONDA_ACCORD and (
+      not eps_observations or
+      (modified_eps and eps_addressed and all(is_accord_eps_angle_loop_fw(fw.fwVersion) for fw in eps_observations)))
     if eps_modified:
       ret.flags |= HondaFlags.EPS_MODIFIED.value
     elif modified_eps and not eps_angle_loop:

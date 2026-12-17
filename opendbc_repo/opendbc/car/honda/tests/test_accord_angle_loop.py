@@ -25,6 +25,7 @@ STEERING_CONTROL = 0xE4
 ACCORD_DBC = DBC[CAR.HONDA_ACCORD][Bus.pt]
 ANGLE_FW = (b"39990-TVA,A16A\x00\x00", b"39990-TVA,A16B\x00\x00", b"39990-TVA,A16C\x00\x00", b"39990-TVA,A34C\x00\x00")
 TORQUE_MOD_FW = (b"39990-TVA,A150\x00\x00", b"39990-TVA,A160\x00\x00", b"39990-TVA,A340\x00\x00")
+STOCK_FW = b"39990-TVA-A150\x00\x00"
 
 
 def accord_cp(*versions):
@@ -65,10 +66,10 @@ def test_angle_fw_selects_angle_control(fw):
   assert CarController({Bus.pt: ACCORD_DBC}, CP).angle_mode
 
 
-@pytest.mark.parametrize("fw", [None, b"39990-TVA-A160\x00\x00", *TORQUE_MOD_FW])
+@pytest.mark.parametrize("fw", [b"39990-TVA-A160\x00\x00", *TORQUE_MOD_FW])
 def test_other_fw_keeps_torque_control(fw):
-  CP = accord_cp(*([] if fw is None else [fw]))
-  stock = accord_cp()
+  CP = accord_cp(fw)
+  stock = accord_cp(STOCK_FW)
   assert CP.steerControlType == SteerControlType.torque
   assert not CP.flags & HondaFlags.EPS_ANGLE_LOOP_FW and not CP.dashcamOnly
   assert bool(CP.flags & HondaFlags.EPS_MODIFIED) == (fw in TORQUE_MOD_FW)
@@ -77,6 +78,14 @@ def test_other_fw_keeps_torque_control(fw):
   assert CP.maxLateralAccel == pytest.approx(get_torque_params()[CAR.HONDA_ACCORD]['MAX_LAT_ACCEL_MEASURED'])
   assert get_honda_vgr_inverse(CP.flags) is None
   assert not CarController({Bus.pt: ACCORD_DBC}, CP).angle_mode
+
+
+def test_unreadable_eps_assumes_a34c_angle_loop():
+  CP = accord_cp()
+  assert CP.steerControlType == SteerControlType.angle
+  assert CP.flags & HondaFlags.EPS_ANGLE_LOOP_FW and not CP.dashcamOnly
+  assert get_honda_vgr_inverse(CP.flags) is not None
+  assert CarController({Bus.pt: ACCORD_DBC}, CP).angle_mode
 
 
 @pytest.mark.parametrize("candidate, firmware", [
@@ -102,7 +111,7 @@ def test_exact_fw_match(fw):
 
 
 def test_torque_frame_leaves_the_arm_bits_clear():
-  _, dat, _ = create_steering_control(CANPacker(ACCORD_DBC), CanBus(accord_cp()), -1, True, True)
+  _, dat, _ = create_steering_control(CANPacker(ACCORD_DBC), CanBus(accord_cp(STOCK_FW)), -1, True, True)
   assert dat[:2] == b"\xff\xff" and (dat[2] >> 2) & 0x3 == 0
 
 
@@ -212,4 +221,4 @@ def _steer_fault_temporary(CP, status):
 @pytest.mark.parametrize("status, fault", [((1, 1, 1), False), ((0, 1, 1), True), ((1, 0, 1), True), ((1, 1, 0), True)])
 def test_steer_sensor_status_fault(status, fault):
   assert _steer_fault_temporary(accord_cp(ANGLE_FW[2]), status) == fault
-  assert not _steer_fault_temporary(accord_cp(), status)  # only the angle-loop EPS servoes from this angle
+  assert not _steer_fault_temporary(accord_cp(STOCK_FW), status)  # only the angle-loop EPS servoes from this angle

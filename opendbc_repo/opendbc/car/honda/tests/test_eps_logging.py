@@ -45,6 +45,11 @@ def test_angle_loop_eps_ignores_logged_diagnostic_response():
   assert cp.to_dict() == params(CAR.HONDA_ACCORD, [eps(ANGLE)]).to_dict()
 
 
+def test_unreadable_eps_ignores_logged_diagnostic_response():
+  cp = params(CAR.HONDA_ACCORD, [eps(SERIAL, logging=True)])
+  assert cp.flags & HondaFlags.EPS_ANGLE_LOOP_FW and not cp.dashcamOnly
+
+
 def test_logged_comma_payload_cannot_create_modified_profile():
   cp = params(CAR.HONDA_ACCORD, [eps(b"39990-TVA-A150\x00\x00"), eps(ANGLE, logging=True)])
   expected = params(CAR.HONDA_ACCORD, [eps(b"39990-TVA-A150\x00\x00")])

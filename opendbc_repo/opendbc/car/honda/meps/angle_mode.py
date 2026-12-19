@@ -261,7 +261,7 @@ class AngleModeSender:
       # (a plan unwinding out of a turn is followed, not lagged)
       rate_cap = min(rate_cap, min(HANDBACK_RATE_DEG_S, HANDBACK_JERK / MAX_LATERAL_ACCEL * std_lim) + abs(self.target_rate))
     #ATM is too good its bringing too light model/upsteam related issues 
-    rate_cap *= 0.8 
+    rate_cap *= 0.3 
     rate_max = fade * rate_cap
     accel_max = fade * float(np.interp(v_ego, _VT, TARGET_ACCEL_DEG_S2))
     err = target - self.apply_angle
